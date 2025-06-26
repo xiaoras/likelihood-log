@@ -5,20 +5,18 @@ project:
     - CNAME
 
 website:
-  title: "Likelihood Log"
+  title: "The Likelihood Log"
   site-url: "https://likelihood-log.com"
   navbar:
     left:
       - text: Home
         href: index.qmd
+      - text: About
+        href: about.qmd
 
 format:
   html:
-    theme:
-      - cosmo
-      - brand
-    css: styles.css
+    theme: cosmo
+    toc: false
     math: mathjax
-
-
-
+    css: styles.css
