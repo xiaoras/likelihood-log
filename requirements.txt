@@ -3,4 +3,9 @@ jupyter
 nbformat
 numpy
 pandas
+matplotlib
 plotly
+scipy
+statsmodels
+scikit-learn
+torch
