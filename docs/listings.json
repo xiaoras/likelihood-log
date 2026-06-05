@@ -1,11 +1,6 @@
 [
   {
     "listing": "/index.html",
-    "items": [
-      "/posts/likelihood.html",
-      "/posts/nk-model.html",
-      "/posts/ou-ar1.html",
-      "/posts/schwartz-smith.html"
-    ]
+    "items": []
   }
 ]

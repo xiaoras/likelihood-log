@@ -7,7 +7,7 @@ project:
 website:
   title: "The Likelihood Log"
   site-url: "https://likelihood-log.com"
-  draft-mode: visible
+  draft-mode: gone
   navbar:
     left:
       - text: Home
