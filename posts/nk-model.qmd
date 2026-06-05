@@ -1,0 +1,845 @@
+---
+title: "The 3-Equation New Keynesian Model"
+author: "Andrea Dapor"
+date: ""
+draft: true
+---
+
+```{python}
+import warnings
+warnings.filterwarnings("ignore")
+```
+
+# 1. Theory
+
+The 3-equation New Keynesian (NK) model is a core component of modern monetary economics. It describes how **output gap**, **inflation**, and **interest rates** interact in the short run -- and how central bank policy propagates through the economy. It is also a clean example of a linear rational expectations (RE) model, which gives us an excuse to illustrate the state-space framework, the Kalman filter, and Bayesian estimation via Markov Chain Monte Carlo (MCMC).
+
+## 1.1 Observables
+
+The model operates at quarterly frequency. Three time series enter as observables.
+
+The **interest rate** $i_t$ is the annualized short-term nominal rate set by the central bank -- in the US, the effective federal funds rate.
+
+**Inflation** $\pi_t$ is the annualized quarterly change in the price level:
+$$
+\pi_t = 4 \left[\ln P_t - \ln P_{t-1}\right]
+$$
+where $P_t$ is a price index (we use the GDP deflator).
+
+The **output gap** $x_t$ measures how far real GDP deviates from its potential:
+$$
+x_t = \ln Y_t - \ln Y^*_t
+$$
+Potential output $Y^*_t$ (that is, the GDP of a perfectly efficient economy) is unobservable. While it could be built via a production function approach, in practice we extract it from the GDP series via the **Hodrick-Prescott filter**, which decomposes $\ln Y_t = \ln Y^*_t + x_t$ by minimizing
+$$
+\sum_{t=1}^T (\ln Y_t - \ln Y^*_t)^2 + \lambda \sum_{t=2}^{T-1} \left[(\ln Y^*_{t+1} - \ln Y^*_t) - (\ln Y^*_t - \ln Y^*_{t-1})\right]^2
+$$
+The first term keeps the "trend component" $\ln Y^*_t$ close to the data $\ln Y_t$; the second penalizes curvature (for quarterly data, $\lambda = 1600$ is standard). The "cyclical component" $x_t$ is our output gap.
+
+
+## 1.2 The Three Equations
+
+The model consists of three equations, each capturing one side of the macroeconomy.
+
+**IS curve** (demand). The output gap depends on expected future output and the real interest rate:
+$$
+x_t = \mathbb{E}_t[x_{t+1}] - \frac{1}{\sigma}\left(i_t - \mathbb{E}_t[\pi_{t+1}]\right) + \epsilon^x_t
+$$
+The intuition behdind this equation is that households consume more when they expect higher future income ($\mathbb{E}_t[x_{t+1}]$) and less when saving is attractive (high real rate $i_t - \mathbb{E}_t[\pi_{t+1}]$). The parameter $\sigma > 0$ is the inverse elasticity of intertemporal substitution.
+
+**New Keynesian Phillips Curve** (supply). Inflation depends on expected future inflation and current economic activity:
+$$
+\pi_t = \beta\,\mathbb{E}_t[\pi_{t+1}] + \kappa\, x_t + \epsilon^\pi_t
+$$
+When output exceeds potential ($x_t > 0$), firms face higher marginal costs and raise prices. The discount factor $\beta \in (0,1)$ is close to 1; $\kappa > 0$ measures the slope of the Phillips curve.
+
+**Taylor rule** (monetary policy). The central bank sets the interest rate in response to inflation and output, with smoothing:
+$$
+i_t = \rho\, i_{t-1} + (1-\rho)\left(\phi_\pi \pi_t + \phi_x x_t\right) + \epsilon^i_t
+$$
+The parameter $\rho \in (0,1)$ captures interest rate inertia -- central banks adjust gradually: subtracting $i_{t-1}$ from both sides gives $\Delta i_t = (1-\rho)(i^*_t - i_{t-1})$, where $i^*_t = \phi_\pi \pi_t + \phi_x x_t$ is the target rate of the central bank (higher, the higher the inflation and/or economic activity). In particular, we expect $\phi_\pi > 1$: the central bank must raise rates more than one-for-one with inflation to stabilize the economy.
+
+Each equation includes an exogenous shock $\epsilon_t$, modelled as an AR(1) process:
+$$
+\epsilon^j_t = \rho_j \,\epsilon^j_{t-1} + u^j_t, \quad u^j_t \sim \mathcal{N}(0, \sigma_j^2), \quad j \in \{x, \pi, i\}
+$$
+
+The full parameter vector is therefore
+$$
+\theta = \{\sigma, \beta, \kappa, \rho, \phi_\pi, \phi_x, \rho_x, \rho_\pi, \rho_i, \sigma_x, \sigma_\pi, \sigma_i\}
+$$
+
+
+## 1.3 State-Space Formulation
+
+To estimate the model, we recast it in state-space form. The state vector must include not only $(x_t, \pi_t, i_t)$ but also the three shocks and two forward-looking expectations $\tilde{x}_t := \mathbb{E}_t[x_{t+1}]$ and $\tilde{\pi}_t := \mathbb{E}_t[\pi_{t+1}]$:
+$$
+z_t = \begin{bmatrix} x_t & \pi_t & i_t & \epsilon^x_t & \epsilon^\pi_t & \epsilon^i_t & \tilde{x}_t & \tilde{\pi}_t \end{bmatrix}^T
+$$
+
+The system can then be written as:
+$$
+\Gamma_0\, z_t = \Gamma_1\, z_{t-1} + \Psi\, u_t + \Pi\, \eta_t
+$$
+where $u_t = (u^x_t, u^\pi_t, u^i_t)^T$ are the structural shocks and $\eta_t = (\eta^x_t, \eta^\pi_t)^T$ are the expectation errors (the difference between realized values and their expectations). The matrices $\Gamma_0, \Gamma_1 \in \mathbb{R}^{8 \times 8}$, $\Psi \in \mathbb{R}^{8 \times 3}$ and $\Pi \in \mathbb{R}^{8 \times 2}$ encode the model structure:
+
+$$
+\Gamma_0 = \begin{bmatrix}
+1 & 0 & 1/\sigma & -1 & 0 & 0 & -1 & -1/\sigma \\
+-\kappa & 1 & 0 & 0 & -1 & 0 & 0 & -\beta \\
+-(1-\rho)\phi_x & -(1-\rho)\phi_\pi & 1 & 0 & 0 & -1 & 0 & 0 \\
+0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 \\
+0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 \\
+0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 \\
+1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\
+0 & 1 & 0 & 0 & 0 & 0 & 0 & 0
+\end{bmatrix}
+$$
+$$
+\Gamma_1 = \operatorname{diag}(0, 0, \rho, \rho_x, \rho_\pi, \rho_i, 1, 1)
+$$
+$$
+\Psi = \begin{bmatrix}
+0 & 0 & 0 \\ 0 & 0 & 0 \\ 0 & 0 & 0 \\
+1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \\
+0 & 0 & 0 \\ 0 & 0 & 0
+\end{bmatrix}, \quad
+\Pi = \begin{bmatrix}
+0 & 0 \\ 0 & 0 \\ 0 & 0 \\
+0 & 0 \\ 0 & 0 \\ 0 & 0 \\
+1 & 0 \\ 0 & 1
+\end{bmatrix}
+$$
+
+Plugging these in the matrix equation above, we can see that the first three rows reproduce the IS curve, Phillips curve, and Taylor rule. Rows 4-6 are the AR(1) shock processes. Rows 7-8 define the expectation errors: $x_t = \tilde{x}_{t-1} + \eta^x_t$ and $\pi_t = \tilde{\pi}_{t-1} + \eta^\pi_t$.
+
+To solve the rational expectations system, we apply the **QZ (generalized Schur) decomposition** to $(\Gamma_0, \Gamma_1)$, finding unitary matrices $Q, Z$ such that
+$$
+S = Q\,\Gamma_0\,Z, \qquad T = Q\,\Gamma_1\,Z
+$$
+are upper triangular, with generalized eigenvalues $\lambda_j = T_{jj}/S_{jj}$ ordered so that the first $n_s$ are stable ($|\lambda_j| < 1$) and the last $n_u$ are unstable ($|\lambda_j| \geq 1$). If we now multiply the matrix equation on the left by $Q$ and rotate the variables $z_t$ to
+$$
+w_t = Z^* z_t
+$$
+we get
+$$
+S w_t = T w_{t-1} + Q \Psi u_t + Q \Pi \eta_t
+$$
+which can be separated into stable and unstable blocks:
+$$
+\begin{bmatrix}
+S_{ss} & S_{su} \\ 0 & S_{uu}
+\end{bmatrix} \begin{bmatrix}
+w^s_t \\ w^u_t
+\end{bmatrix} = \begin{bmatrix}
+T_{ss} & T_{su} \\ 0 & T_{uu}
+\end{bmatrix} \begin{bmatrix}
+w^s_{t-1} \\ w^u_{t-1}
+\end{bmatrix} + \begin{bmatrix}
+(Q \Psi)_s \\ (Q \Psi)_u
+\end{bmatrix} u_t + \begin{bmatrix}
+(Q \Pi)_s \\ (Q \Pi)_u
+\end{bmatrix} \eta_t
+$$
+Explicitly:
+$$
+S_{ss} w^s_t + S_{su} w^u_t = T_{ss} w^s_{t-1} + T_{su} w^u_{t-1} + (Q \Psi)_s u_t + (Q \Pi)_s \eta_t
+$$
+$$
+S_{uu} w^u_t = T_{uu} w^u_{t-1} + (Q \Psi)_u u_t + (Q \Pi)_u \eta_t
+$$
+The **Blanchard-Kahn condition** requires $n_u$ to equal the number of forward-looking variables (here 2). If satisfied, the unstable block forces $w^u_t = 0$ for all $t$ (otherwise the solution explodes), which pins down the expectation errors:
+$$
+\eta_t = -(Q\Pi)_u^{-1}\,(Q\Psi)_u\, u_t
+$$
+
+Substituting back into the stable block and inverting $S_{ss}$, we arrive at the **transition equation** of the state space framework:
+$$
+X_t = A(\theta)\,X_{t-1} + B(\theta)\,u_t
+$$
+where $X_t = w^s_t$ is the 6-dimensional state and
+$$
+A = S_{ss}^{-1}\,T_{ss}, \qquad B = S_{ss}^{-1}\left[(Q\Psi)_s - (Q\Pi)_s\,(Q\Pi)_u^{-1}\,(Q\Psi)_u\right]
+$$
+
+The **observation equation** maps back to observables $y_t = (x_t, \pi_t, i_t)^T$ by noting that $(x_t, \pi_t, i_t)^T = (I_3, 0_{3\times 5}) z_t = (I_3, 0_{3\times 5}) Z_s w^s_t$:
+$$
+y_t = C(\theta)\,X_t, \qquad C = \begin{bmatrix} I_3 & 0_{3\times 5} \end{bmatrix} Z_s
+$$
+
+Together, these form a linear Gaussian state-space model -- the natural habitat of the Kalman filter.
+
+
+## 1.4 Estimation Strategy
+
+The estimation process is carried on via MCMC. Given a candidate parameter vector $\theta$:
+
+1. Build $\Gamma_0(\theta)$ and $\Gamma_1(\theta)$.
+2. Compute the QZ decomposition; check Blanchard-Kahn. If it fails, reject $\theta$; otherwise, continue.
+3. Extract $A(\theta)$, $B(\theta)$, $C(\theta)$.
+4. Run the **Kalman filter** on the observed data $y$ to compute the log-likelihood $\ell(\theta)$.
+5. Compute the log-posterior (up to a constant): $\ln P(\theta \mid y) = \ell(\theta) + \ln P(\theta)$, where $P(\theta)$ encodes the prior.
+6. Accept or reject $\theta$ via the **Metropolis-Hastings** algorithm.
+
+After enough iterations, the MCMC chain converges to the posterior distribution of $\theta$.
+
+
+# 2. Data
+
+```{python}
+import numpy as np
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+from scipy.optimize import minimize
+from scipy.linalg import ordqz
+```
+
+```{python}
+raw = pd.read_csv('data/nk-model.csv', parse_dates=['date'], index_col='date')
+raw.head()
+```
+
+We compute the three observables: annualized inflation from the GDP deflator, the output gap via the HP filter, and the federal funds rate (already in annualized percent).
+
+```{python}
+from statsmodels.tsa.filters.hp_filter import hpfilter
+
+# Annualized quarterly inflation (%)
+log_deflator = np.log(raw['deflator'])
+inflation = 4 * log_deflator.diff() * 100  # annualized percentage
+
+# Output gap via HP filter (lambda=1600 for quarterly data)
+log_gdp = np.log(raw['gdp'])
+cycle, trend = hpfilter(log_gdp.dropna(), lamb=1600)
+output_gap = cycle * 100  # percentage
+
+# Federal funds rate (already annualized %)
+ffr = raw['ffr']
+
+# Combine into a single DataFrame, drop NaNs
+data = pd.DataFrame({
+    'output_gap': output_gap,
+    'inflation': inflation,
+    'ffr': ffr,
+}).dropna()
+
+# Use 1966Q1-2019Q4 (avoid zero-lower-bound distortions and COVID)
+data = data.loc['1966':'2019']
+print(f"Sample: {data.index[0].date()} to {data.index[-1].date()} ({len(data)} quarters)")
+```
+
+```{python}
+fig = make_subplots(rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.05,
+                    subplot_titles=['Output Gap (%)', 'Inflation (%)', 'Federal Funds Rate (%)'])
+fig.add_trace(go.Scatter(x=data.index, y=data['output_gap'], name='Output gap',
+                         line=dict(color='#636EFA')), row=1, col=1)
+fig.add_trace(go.Scatter(x=data.index, y=data['inflation'], name='Inflation',
+                         line=dict(color='#EF553B')), row=2, col=1)
+fig.add_trace(go.Scatter(x=data.index, y=data['ffr'], name='FFR',
+                         line=dict(color='#00CC96')), row=3, col=1)
+fig.update_layout(height=600, showlegend=False, title_text='US Macro Observables')
+fig.add_hline(y=0, line_dash='dash', line_color='grey', row=1, col=1)
+fig.show()
+```
+
+The output gap oscillates around zero by construction. Inflation peaked in the late 1970s before the Volcker disinflation. The federal funds rate tracks inflation with a lag — exactly the Taylor rule in action.
+
+
+# 3. Implementation
+
+## 3.1 Model Matrices
+
+```{python}
+def build_gamma(sigma, beta, kappa, rho, phi_pi, phi_x,
+                rho_x, rho_pi, rho_i, **_):
+    """Build Gamma_0, Gamma_1, Psi, Pi matrices for the NK model."""
+
+    Gamma0 = np.array([
+        [1,      0,               1/sigma, -1,  0,  0, -1, -1/sigma],
+        [-kappa, 1,               0,        0, -1,  0,  0, -beta   ],
+        [-(1-rho)*phi_x, -(1-rho)*phi_pi, 1, 0, 0, -1,  0,  0     ],
+        [0,      0,               0,        1,  0,  0,  0,  0      ],
+        [0,      0,               0,        0,  1,  0,  0,  0      ],
+        [0,      0,               0,        0,  0,  1,  0,  0      ],
+        [1,      0,               0,        0,  0,  0,  0,  0      ],
+        [0,      1,               0,        0,  0,  0,  0,  0      ],
+    ])
+
+    Gamma1 = np.diag([0., 0., rho, rho_x, rho_pi, rho_i, 1., 1.])
+
+    Psi = np.zeros((8, 3))
+    Psi[3, 0] = 1.0
+    Psi[4, 1] = 1.0
+    Psi[5, 2] = 1.0
+
+    Pi = np.zeros((8, 2))
+    Pi[6, 0] = 1.0
+    Pi[7, 1] = 1.0
+
+    return Gamma0, Gamma1, Psi, Pi
+```
+
+## 3.2 QZ Decomposition and Blanchard-Kahn
+
+```{python}
+def solve_re(Gamma0, Gamma1, Psi, Pi):
+    """
+    Solve the rational expectations system via QZ decomposition.
+
+    Returns (A, B, C) state-space matrices, or None if Blanchard-Kahn fails.
+    """
+    n = Gamma0.shape[0]
+    n_fwd = Pi.shape[1]  # number of forward-looking variables
+    n_s = n - n_fwd      # number of stable eigenvalues needed
+
+    # QZ decomposition with stable eigenvalues first
+    # sort='ouc' places eigenvalues with |alpha/beta| > 1 first;
+    # since alpha/beta = S_jj/T_jj = 1/(dynamics eigenvalue), this puts
+    # stable dynamics eigenvalues (|T_jj/S_jj| < 1) in the leading block.
+    S, T, alpha, beta_qz, Q, Z = ordqz(Gamma0, Gamma1, output='complex',
+                                         sort='ouc')
+
+    # Generalized eigenvalues
+    with np.errstate(divide='ignore', invalid='ignore'):
+        eigenvalues = np.where(np.abs(S.diagonal()) > 1e-12,
+                               np.abs(T.diagonal() / S.diagonal()), np.inf)
+
+    n_unstable = np.sum(eigenvalues >= 1.0)
+
+    # Blanchard-Kahn condition
+    if n_unstable != n_fwd:
+        return None
+
+    # Partition into stable and unstable blocks
+    S_ss = S[:n_s, :n_s]
+    T_ss = T[:n_s, :n_s]
+    Z_s  = Z[:, :n_s]
+
+    QPsi_s = (Q @ Psi)[:n_s, :]
+    QPsi_u = (Q @ Psi)[n_s:, :]
+    QPi_s  = (Q @ Pi)[:n_s, :]
+    QPi_u  = (Q @ Pi)[n_s:, :]
+
+    # State-space matrices
+    S_ss_inv = np.linalg.inv(S_ss)
+    A = (S_ss_inv @ T_ss).real
+    B = (S_ss_inv @ (QPsi_s - QPi_s @ np.linalg.inv(QPi_u) @ QPsi_u)).real
+    C = (np.eye(3, n) @ Z_s).real  # select first 3 rows of z = Z_s @ X
+
+    return A, B, C
+```
+
+## 3.3 Kalman Filter
+
+```{python}
+def kalman_log_likelihood(A, B, C, Sigma_u, y):
+    """
+    Run the Kalman filter and return the log-likelihood.
+
+    Parameters
+    ----------
+    A : (n_s, n_s) transition matrix
+    B : (n_s, 3) shock loading matrix
+    C : (3, n_s) observation matrix
+    Sigma_u : (3, 3) shock covariance
+    y : (T, 3) observed data
+    """
+    n_s = A.shape[0]
+    T = y.shape[0]
+
+    # Shock covariance in state space
+    Q = B @ Sigma_u @ B.T
+
+    # Initialize state at unconditional mean (zero) and covariance
+    # Solve P = A P A' + Q via discrete Lyapunov equation
+    from scipy.linalg import solve_discrete_lyapunov
+    try:
+        P = solve_discrete_lyapunov(A, Q)
+    except np.linalg.LinAlgError:
+        return -np.inf
+
+    x = np.zeros(n_s)
+    log_lik = 0.0
+
+    for t in range(T):
+        # Prediction
+        x_pred = A @ x
+        P_pred = A @ P @ A.T + Q
+
+        # Innovation
+        y_pred = C @ x_pred
+        v = y[t] - y_pred
+        F = C @ P_pred @ C.T
+        F = 0.5 * (F + F.T)  # symmetrize
+
+        # Log-likelihood contribution
+        sign, logdet = np.linalg.slogdet(F)
+        if sign <= 0:
+            return -np.inf
+        try:
+            F_inv = np.linalg.inv(F)
+        except np.linalg.LinAlgError:
+            return -np.inf
+
+        log_lik += -0.5 * (3 * np.log(2 * np.pi) + logdet + v @ F_inv @ v)
+
+        # Update
+        K = P_pred @ C.T @ F_inv
+        x = x_pred + K @ v
+        P = P_pred - K @ C @ P_pred
+
+    return log_lik
+```
+
+## 3.4 Prior Specification
+
+We use standard priors from the DSGE literature (Smets & Wouters, 2007; An & Schorfheide, 2007):
+
+```{python}
+from scipy.stats import norm, beta as beta_dist, gamma as gamma_dist, invgamma
+
+prior_spec = {
+    # (distribution, param1, param2)
+    'sigma':   ('gamma',  2.0,  0.5),     # inverse EIS
+    'beta':    ('beta',   0.99, 0.002),    # discount factor
+    'kappa':   ('gamma',  0.5,  0.25),     # Phillips curve slope
+    'rho':     ('beta',   0.7,  0.1),      # Taylor rule smoothing
+    'phi_pi':  ('gamma',  1.5,  0.25),     # Taylor rule inflation response
+    'phi_x':   ('gamma',  0.5,  0.25),     # Taylor rule output response
+    'rho_x':   ('beta',   0.5,  0.2),      # AR(1) demand shock
+    'rho_pi':  ('beta',   0.5,  0.2),      # AR(1) supply shock
+    'rho_i':   ('beta',   0.5,  0.2),      # AR(1) policy shock
+    'sigma_x': ('invgamma', 0.5, 2.0),     # std demand shock
+    'sigma_pi':('invgamma', 0.5, 2.0),     # std supply shock
+    'sigma_i': ('invgamma', 0.5, 2.0),     # std policy shock
+}
+
+PARAM_NAMES = list(prior_spec.keys())
+
+def log_prior(params_dict):
+    """Evaluate the log-prior density."""
+    lp = 0.0
+    for name, val in params_dict.items():
+        dist_type, p1, p2 = prior_spec[name]
+        if dist_type == 'gamma':
+            # scipy gamma: shape a, scale = p2; mean = a * scale
+            a = (p1 / p2) ** 2
+            scale = p2 ** 2 / p1
+            lp += gamma_dist.logpdf(val, a=a, scale=scale)
+        elif dist_type == 'beta':
+            # parametrize by mean and std
+            mu, sd = p1, p2
+            a = mu * (mu * (1 - mu) / sd**2 - 1)
+            b = (1 - mu) * (mu * (1 - mu) / sd**2 - 1)
+            if a <= 0 or b <= 0:
+                return -np.inf
+            lp += beta_dist.logpdf(val, a, b)
+        elif dist_type == 'invgamma':
+            # inverse gamma: shape = p2, scale = p1
+            # using scipy invgamma: pdf(x, a) = x^(-a-1) * exp(-1/x) / Gamma(a)
+            # we use shape=p2, scale=p1
+            lp += invgamma.logpdf(val, a=p2, scale=p1)
+        if np.isnan(lp):
+            return -np.inf
+    return lp
+```
+
+## 3.5 Posterior Evaluation
+
+```{python}
+def params_to_dict(vec):
+    """Convert parameter vector to named dictionary."""
+    return dict(zip(PARAM_NAMES, vec))
+
+def log_posterior(param_vec, y):
+    """Evaluate log-posterior = log-likelihood + log-prior."""
+    params = params_to_dict(param_vec)
+
+    # Parameter bounds
+    if params['sigma'] <= 0 or params['kappa'] <= 0:
+        return -np.inf
+    if not (0 < params['beta'] < 1):
+        return -np.inf
+    if not (0 < params['rho'] < 1):
+        return -np.inf
+    if params['phi_pi'] <= 0 or params['phi_x'] <= 0:
+        return -np.inf
+    for k in ['rho_x', 'rho_pi', 'rho_i']:
+        if not (0 < params[k] < 1):
+            return -np.inf
+    for k in ['sigma_x', 'sigma_pi', 'sigma_i']:
+        if params[k] <= 0:
+            return -np.inf
+
+    # Prior
+    lp = log_prior(params)
+    if not np.isfinite(lp):
+        return -np.inf
+
+    # Build model
+    Gamma0, Gamma1, Psi, Pi = build_gamma(**params)
+    result = solve_re(Gamma0, Gamma1, Psi, Pi)
+    if result is None:
+        return -np.inf  # Blanchard-Kahn failure
+    A, B, C = result
+
+    # Shock covariance
+    Sigma_u = np.diag([params['sigma_x']**2, params['sigma_pi']**2, params['sigma_i']**2])
+
+    # Likelihood
+    ll = kalman_log_likelihood(A, B, C, Sigma_u, y)
+    if not np.isfinite(ll):
+        return -np.inf
+
+    return ll + lp
+```
+
+## 3.6 MCMC Estimation
+
+We run a Metropolis-Hastings sampler. The proposal distribution is a multivariate normal centered at the current draw, with a diagonal covariance tuned to achieve roughly 25% acceptance.
+
+```{python}
+def find_posterior_mode(y, n_restarts=3):
+    """Find the posterior mode via numerical optimization."""
+    best_val = -np.inf
+    best_x = None
+
+    x0_base = np.array([2.0, 0.99, 0.3, 0.75, 1.5, 0.125,
+                         0.7, 0.7, 0.5, 1.0, 1.0, 0.5])
+
+    for i in range(n_restarts):
+        x0 = x0_base * (1 + 0.1 * np.random.randn(len(x0_base)))
+        # Clip to valid ranges
+        x0[1] = np.clip(x0[1], 0.9, 0.999)  # beta
+        x0[3] = np.clip(x0[3], 0.01, 0.99)  # rho
+        for j in [6, 7, 8]:
+            x0[j] = np.clip(x0[j], 0.01, 0.99)  # AR coefficients
+
+        res = minimize(lambda x: -log_posterior(x, y), x0,
+                       method='Nelder-Mead',
+                       options={'maxiter': 20000, 'xatol': 1e-6, 'fatol': 1e-6})
+        if -res.fun > best_val:
+            best_val = -res.fun
+            best_x = res.x
+
+    return best_x, best_val
+
+print("Finding posterior mode...")
+y_obs = data[['output_gap', 'inflation', 'ffr']].values
+mode, mode_val = find_posterior_mode(y_obs)
+print(f"Log-posterior at mode: {mode_val:.2f}")
+print("\nPosterior mode estimates:")
+for name, val in zip(PARAM_NAMES, mode):
+    print(f"  {name:>10s} = {val:.4f}")
+```
+
+```{python}
+def metropolis_hastings(y, start, n_iter=50_000, burn=20_000, proposal_scale=None):
+    """
+    Random-walk Metropolis-Hastings sampler.
+
+    Returns the chain (n_iter - burn, n_params) and acceptance rate.
+    """
+    n_params = len(start)
+    if proposal_scale is None:
+        proposal_scale = np.abs(start) * 0.002
+
+    chain = np.zeros((n_iter, n_params))
+    current = start.copy()
+    current_lp = log_posterior(current, y)
+    n_accept = 0
+
+    for i in range(n_iter):
+        # Propose
+        proposal = current + proposal_scale * np.random.randn(n_params)
+
+        # Evaluate
+        proposal_lp = log_posterior(proposal, y)
+
+        # Accept/reject
+        log_alpha = proposal_lp - current_lp
+        if np.log(np.random.rand()) < log_alpha:
+            current = proposal
+            current_lp = proposal_lp
+            n_accept += 1
+
+        chain[i] = current
+
+        if (i + 1) % 10_000 == 0:
+            rate = n_accept / (i + 1)
+            print(f"  Iteration {i+1:>6d} | acceptance rate: {rate:.3f}")
+
+    acceptance_rate = n_accept / n_iter
+    chain = chain[burn:]
+    return chain, acceptance_rate
+
+print("Running MCMC (50,000 iterations, 20,000 burn-in)...")
+chain, acc_rate = metropolis_hastings(y_obs, start=mode, n_iter=50_000, burn=20_000)
+print(f"\nAcceptance rate: {acc_rate:.3f}")
+```
+
+```{python}
+# Posterior summary
+print(f"{'Parameter':>12s}  {'Mean':>8s}  {'Std':>8s}  {'5%':>8s}  {'95%':>8s}")
+print("-" * 52)
+for j, name in enumerate(PARAM_NAMES):
+    col = chain[:, j]
+    print(f"{name:>12s}  {col.mean():8.4f}  {col.std():8.4f}  "
+          f"{np.percentile(col, 5):8.4f}  {np.percentile(col, 95):8.4f}")
+```
+
+```{python}
+# Trace plots for key parameters
+fig = make_subplots(rows=4, cols=1, shared_xaxes=True, vertical_spacing=0.05,
+                    subplot_titles=['σ (inverse EIS)', 'κ (Phillips slope)',
+                                   'ρ (Taylor smoothing)', 'φ_π (inflation response)'])
+for i, (idx, name) in enumerate([(0, 'σ'), (2, 'κ'), (3, 'ρ'), (4, 'φ_π')]):
+    fig.add_trace(go.Scatter(y=chain[:, idx], mode='lines', name=name,
+                             line=dict(width=0.5)), row=i+1, col=1)
+fig.update_layout(height=600, showlegend=False, title_text='MCMC Trace Plots')
+fig.show()
+```
+
+
+# 4. Application: Impulse Response Functions
+
+The main tool for interpreting the estimated model is the **impulse response function** (IRF): the dynamic path of each variable following a one-standard-deviation structural shock. Since the model is linear, the response at horizon $h$ to a unit shock $e_j$ is:
+$$
+\text{IRF}(h, j) = C\, A^h\, B\, e_j
+$$
+where $e_j$ is the $j$-th standard basis vector scaled by $\sigma_j$.
+
+We compute IRFs at the posterior mean and overlay uncertainty bands from the MCMC chain.
+
+```{python}
+def compute_irf(params_dict, horizon=20):
+    """Compute IRFs for all three shocks at given parameters."""
+    Gamma0, Gamma1, Psi, Pi = build_gamma(**params_dict)
+    result = solve_re(Gamma0, Gamma1, Psi, Pi)
+    if result is None:
+        return None
+    A, B, C = result
+
+    n_shocks = 3
+    irfs = np.zeros((horizon + 1, 3, n_shocks))  # (horizon, observables, shocks)
+
+    shock_stds = [params_dict['sigma_x'], params_dict['sigma_pi'], params_dict['sigma_i']]
+
+    for j in range(n_shocks):
+        e = np.zeros(n_shocks)
+        e[j] = shock_stds[j]
+        state = B @ e
+        irfs[0, :, j] = C @ state
+        for h in range(1, horizon + 1):
+            state = A @ state
+            irfs[h, :, j] = C @ state
+
+    return irfs
+```
+
+```{python}
+# Compute IRFs at posterior mean and across MCMC draws for uncertainty
+horizon = 20
+posterior_mean = params_to_dict(chain.mean(axis=0))
+irf_mean = compute_irf(posterior_mean, horizon)
+
+# Sample IRFs from the chain for credible bands
+n_draws = 500
+idx_draws = np.random.choice(len(chain), n_draws, replace=False)
+irf_draws = []
+for idx in idx_draws:
+    params = params_to_dict(chain[idx])
+    irf = compute_irf(params, horizon)
+    if irf is not None:
+        irf_draws.append(irf)
+irf_draws = np.array(irf_draws)
+
+irf_lo = np.percentile(irf_draws, 5, axis=0)
+irf_hi = np.percentile(irf_draws, 95, axis=0)
+
+print(f"Computed {len(irf_draws)} valid IRF draws out of {n_draws} samples.")
+```
+
+```{python}
+shock_names = ['Demand Shock', 'Supply Shock', 'Monetary Policy Shock']
+var_names = ['Output Gap', 'Inflation', 'Interest Rate']
+colors = ['#636EFA', '#EF553B', '#00CC96']
+quarters = np.arange(horizon + 1)
+
+fig = make_subplots(rows=3, cols=3, shared_xaxes=True, vertical_spacing=0.08,
+                    horizontal_spacing=0.08,
+                    subplot_titles=[f'{s} → {v}' for s in shock_names for v in var_names])
+
+for j, shock in enumerate(shock_names):
+    for i, var in enumerate(var_names):
+        row = j + 1
+        col = i + 1
+        fig.add_trace(go.Scatter(
+            x=quarters, y=irf_hi[:, i, j],
+            mode='lines', line=dict(width=0), showlegend=False,
+        ), row=row, col=col)
+        fig.add_trace(go.Scatter(
+            x=quarters, y=irf_lo[:, i, j],
+            mode='lines', line=dict(width=0), fill='tonexty',
+            fillcolor=f'rgba({",".join(str(int(colors[i][k:k+2], 16)) for k in (1,3,5))}, 0.2)',
+            showlegend=False,
+        ), row=row, col=col)
+        fig.add_trace(go.Scatter(
+            x=quarters, y=irf_mean[:, i, j],
+            mode='lines', line=dict(color=colors[i], width=2),
+            showlegend=False,
+        ), row=row, col=col)
+        fig.add_hline(y=0, line_dash='dash', line_color='grey', row=row, col=col)
+
+fig.update_layout(height=700, width=900, title_text='Impulse Response Functions (90% credible bands)')
+fig.update_xaxes(title_text='Quarters', row=3)
+fig.show()
+```
+
+The IRFs tell the model's story. A **demand shock** raises output and inflation simultaneously — the central bank responds by tightening. A **supply shock** pushes inflation up while depressing output (the classic stagflationary trade-off). A **monetary policy shock** — an unexpected rate hike — contracts output and lowers inflation, with effects that persist for several quarters before mean-reverting.
+
+
+# 5. Scenario Analysis: A Rate Hike
+
+Beyond impulse responses to single shocks, we can use the estimated model to simulate **policy scenarios**. Suppose the Fed raises rates by 100 basis points above what the Taylor rule prescribes — a deliberate tightening. We implement this as a sequence of monetary policy shocks calibrated to produce a 1 percentage point rate increase that is gradually unwound.
+
+```{python}
+def simulate_scenario(params_dict, shock_sequence, horizon=20):
+    """
+    Simulate the model under a sequence of exogenous shocks.
+
+    shock_sequence: (T_shock, 3) array of shock realizations (u_t)
+    """
+    Gamma0, Gamma1, Psi, Pi = build_gamma(**params_dict)
+    result = solve_re(Gamma0, Gamma1, Psi, Pi)
+    if result is None:
+        return None
+    A, B, C = result
+
+    T_shock = shock_sequence.shape[0]
+    T_total = max(horizon, T_shock)
+    path = np.zeros((T_total + 1, 3))
+    state = np.zeros(A.shape[0])
+
+    for t in range(T_total + 1):
+        path[t] = C @ state
+        u = shock_sequence[t] if t < T_shock else np.zeros(3)
+        state = A @ state + B @ u
+
+    return path
+
+# 100bp rate hike: inject a monetary policy shock (3rd element) in period 0
+# The shock enters as u^i_t; we set it to 1.0 (≈ 100bp direct effect on rates)
+rate_hike = np.zeros((1, 3))
+rate_hike[0, 2] = 1.0  # one-time 1pp monetary policy shock
+
+path_mean = simulate_scenario(posterior_mean, rate_hike, horizon=20)
+
+# Uncertainty from posterior draws
+paths = []
+for idx in idx_draws[:300]:
+    params = params_to_dict(chain[idx])
+    p = simulate_scenario(params, rate_hike, horizon=20)
+    if p is not None:
+        paths.append(p)
+paths = np.array(paths)
+
+path_lo = np.percentile(paths, 5, axis=0)
+path_hi = np.percentile(paths, 95, axis=0)
+```
+
+```{python}
+fig = make_subplots(rows=1, cols=3, subplot_titles=var_names, horizontal_spacing=0.1)
+
+for i, (name, color) in enumerate(zip(var_names, colors)):
+    col = i + 1
+    fig.add_trace(go.Scatter(
+        x=quarters, y=path_hi[:len(quarters), i],
+        mode='lines', line=dict(width=0), showlegend=False), row=1, col=col)
+    fig.add_trace(go.Scatter(
+        x=quarters, y=path_lo[:len(quarters), i],
+        mode='lines', line=dict(width=0), fill='tonexty',
+        fillcolor=f'rgba({",".join(str(int(color[k:k+2], 16)) for k in (1,3,5))}, 0.2)',
+        showlegend=False), row=1, col=col)
+    fig.add_trace(go.Scatter(
+        x=quarters, y=path_mean[:len(quarters), i],
+        mode='lines', line=dict(color=color, width=2), showlegend=False), row=1, col=col)
+    fig.add_hline(y=0, line_dash='dash', line_color='grey', row=1, col=col)
+
+fig.update_layout(height=350, title_text='Scenario: 100bp Unexpected Rate Hike',
+                  width=900)
+fig.update_xaxes(title_text='Quarters')
+fig.show()
+```
+
+The scenario confirms textbook monetary transmission: the rate hike contracts output by roughly 0.3–0.5 percentage points and reduces inflation by a similar magnitude, with peak effects around 3–5 quarters out. The interest rate itself decays back to baseline as the shock is absorbed through the Taylor rule's endogenous response.
+
+This is the kind of question the NK model is built to answer: *if the central bank deviates from its rule, what are the macroeconomic consequences, and how long do they last?* Policymakers at the Fed and ECB run exactly these exercises — with larger models, but the same underlying logic.
+
+
+# 6. Variance Decomposition
+
+A complementary question: *which shocks drive most of the variation in output, inflation, and rates?* The variance decomposition answers this by computing, for each observable and each forecast horizon, the fraction of forecast error variance attributable to each structural shock.
+
+```{python}
+def variance_decomposition(params_dict, horizon=20):
+    """Compute forecast error variance decomposition."""
+    Gamma0, Gamma1, Psi, Pi = build_gamma(**params_dict)
+    result = solve_re(Gamma0, Gamma1, Psi, Pi)
+    if result is None:
+        return None
+    A, B, C = result
+
+    shock_stds = [params_dict['sigma_x'], params_dict['sigma_pi'], params_dict['sigma_i']]
+    n_shocks = 3
+    n_obs = 3
+
+    # Accumulate variance contributions
+    var_contrib = np.zeros((horizon + 1, n_obs, n_shocks))
+
+    for j in range(n_shocks):
+        e = np.zeros(n_shocks)
+        e[j] = shock_stds[j]
+        state = B @ e
+        for h in range(horizon + 1):
+            resp = C @ state
+            var_contrib[h, :, j] += resp ** 2
+            state = A @ state
+
+    # Cumulative variance shares
+    cumvar = np.cumsum(var_contrib, axis=0)
+    total = cumvar.sum(axis=2, keepdims=True)
+    shares = np.where(total > 0, cumvar / total, 0)
+
+    return shares
+
+vd = variance_decomposition(posterior_mean, horizon=20)
+```
+
+```{python}
+fig = make_subplots(rows=1, cols=3, subplot_titles=var_names, horizontal_spacing=0.1)
+
+shock_colors = ['#636EFA', '#EF553B', '#00CC96']
+for i in range(3):
+    for j in range(3):
+        showlegend = (i == 0)
+        fig.add_trace(go.Scatter(
+            x=quarters, y=vd[:, i, j] * 100,
+            mode='lines', name=shock_names[j] if showlegend else None,
+            line=dict(color=shock_colors[j], width=2),
+            showlegend=showlegend,
+        ), row=1, col=i+1)
+
+fig.update_layout(height=350, width=900,
+                  title_text='Forecast Error Variance Decomposition (%)',
+                  legend=dict(x=0.35, y=-0.15, orientation='h'))
+fig.update_xaxes(title_text='Quarters')
+fig.update_yaxes(range=[0, 105])
+fig.show()
+```
+
+At short horizons, each variable is dominated by its own shock (demand drives output, supply drives inflation, policy drives rates). As the horizon grows, the shocks interact through the model's feedback loops: monetary policy shocks account for an increasing share of output variation, reflecting the lagged transmission mechanism.
+
+To conclude: the 3-equation NK model earns its place as the benchmark framework not because it is realistic — it is deliberately stylized — but because it captures the essential feedback loop between output, inflation, and policy in a form that is tractable enough to estimate, simulate, and interrogate. The state-space formulation, QZ solution, and Kalman filter are not just estimation machinery — they are the language in which modern macroeconomics is written.

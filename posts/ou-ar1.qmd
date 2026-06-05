@@ -1,0 +1,288 @@
+---
+title: "Mean Reversion and the AR(1) Process"
+author: "Andrea Dapor"
+date: ""
+draft: true
+---
+
+```{python}
+import warnings
+warnings.filterwarnings("ignore")
+```
+
+# 1. Theory
+
+## 1.1 Non-stationarity of prices
+
+Recall from [this post](https://likelihood-log.com/posts/likelihood.html): the log-price of a stock follows a Geometric Brownian Motion, which in discrete time means log-returns are iid Gaussian. This implies the log-price itself is a **random walk** — it has no tendency to revert to any level, and its variance grows without bound over time. Such a process is called **non-stationary**, or I(1) (integrated of order 1).
+
+This is a reasonable model for a single stock price: there is no economic reason for any company's price to revert to a fixed level. But many other financial quantities *do* revert — interest rates, volatility, and certain *spreads* between related assets. To model these, we need something fundamentally different.
+
+## 1.2 The Ornstein-Uhlenbeck Process
+
+The **Ornstein-Uhlenbeck (OU) process** is defined by the stochastic differential equation:
+
+$$
+dX_t = \theta(\mu - X_t)\,dt + \sigma\,dB_t, \quad \theta > 0
+$$
+
+where $\mu$ is the long-run mean, $\theta$ is the mean reversion speed, $\sigma$ is the volatility, and $B_t$ is a standard Brownian motion. The drift term $\theta(\mu - X_t)$ is the key: it always points towards $\mu$, with strength proportional to the current deviation. Mathematically, it acts as a spring.
+
+What makes OU remarkable is not just that it is mean-reverting, but that it is the **unique** continuous-time process that is simultaneously:
+
+1. **Gaussian**: $X_t$ is normally distributed at all times
+2. **Markovian**: the future of the process depends only on the present, not on the full history
+3. **Stationary**: its distribution does not change over time
+
+The **Markov property** deserves a brief comment. A process is Markovian if:
+$$
+P(X_{t+1} \mid X_t, X_{t-1}, \ldots) = P(X_{t+1} \mid X_t)
+$$
+Knowing the current state is sufficient to predict the future — past states carry no additional information. OU is Markovian because its SDE involves only $X_t$, not its history.
+
+The uniqueness of OU among Gaussian, Markovian, stationary processes means it is not an arbitrary modelling choice — it is the *canonical* model whenever those three properties are the right ones to impose. In many financial settings they are:
+
+- **Gaussian**: noise arises from the aggregation of many small independent shocks (Central Limit Theorem)
+- **Markovian**: markets are approximately efficient — past states are already priced in
+- **Stationary**: the quantity has a well-defined long-run equilibrium
+
+The economic engine behind stationarity in financial spreads is **arbitrage**: if a spread deviates from equilibrium, traders can lock in a near risk-free profit by simultaneously trading both legs, and their activity pushes it back. The restoring force $\theta(\mu - X_t)$ is the mathematical expression of this mechanism — and $\theta$ itself is a measure of how quickly the market corrects.
+
+The same logic applies to interest rates: central bank policy and macroeconomic equilibrium anchor rates to a long-run level. This is precisely why the **Vasicek model** — one of the foundational models in fixed-income — is simply OU applied to the short rate.
+
+## 1.3 Discretization and the AR(1) Connection
+
+As in [this post](https://likelihood-log.com/posts/likelihood.html), we discretize using the **Euler-Maruyama** scheme with $\Delta t = 1$, exploiting the Brownian property $B_{t+1} - B_t \sim \mathcal{N}(0, 1)$:
+
+$$
+X_{t+1} = X_t + \theta(\mu - X_t) + \sigma Z_{t+1}, \quad Z_{t+1} \sim \mathcal{N}(0,1)
+$$
+
+Rearranging:
+
+$$
+X_{t+1} = (1-\theta)\,X_t + \theta\mu + \sigma Z_{t+1}
+$$
+
+This is precisely an **AR(1) process** — an autoregressive model of order 1:
+
+$$
+X_t = \phi\, X_{t-1} + c + \varepsilon_t, \quad \varepsilon_t \sim \mathcal{N}(0, \sigma^2)
+$$
+
+with the identification $\phi = 1 - \theta$ and $c = \theta\mu$. The two parametrizations are fully equivalent. Stationarity requires $|\phi| < 1$, i.e. $0 < \theta < 2$.
+
+## 1.4 MLE for the OU Process
+
+The discrete form gives the conditional distribution:
+
+$$
+X_t \mid X_{t-1} \sim \mathcal{N}\!\left((1-\theta)X_{t-1} + \theta\mu,\; \sigma^2\right)
+$$
+
+This is the same conditional Gaussian structure as in [this post](https://likelihood-log.com/posts/likelihood.html), so the log-likelihood follows immediately:
+
+$$
+\ell(\theta, \mu, \sigma) = -\frac{T}{2}\ln\sigma^2 - \frac{1}{2\sigma^2}\sum_{t=1}^{T}\left[X_t - (1-\theta)X_{t-1} - \theta\mu\right]^2
+$$
+
+A useful derived quantity is the **half-life** of mean reversion. The exact solution of the OU SDE gives $\mathbb{E}[X_t - \mu \mid X_0] = (X_0 - \mu)e^{-\theta t}$, so the expected time for a deviation from $\mu$ to halve is:
+
+$$
+t_{1/2} = \frac{\ln 2}{\theta}
+$$
+
+This will be our main interpretability tool when fitting to real data.
+
+# 2. Cointegration
+
+## 2.1 Why pairs?
+
+Individual stock log-prices are non-stationary: they wander without bound, as we established in [this post](https://likelihood-log.com/posts/likelihood.html). But consider two companies competing in the same market, relying on the same inputs, exposed to the same macro environment — say Coca-Cola (KO) and PepsiCo (PEP). Economic reasoning suggests they cannot drift arbitrarily far apart in the long run: if one became dramatically cheaper than the other relative to its fundamentals, investors would exploit the gap through arbitrage until prices realigned. Their log-prices are individually non-stationary, but their *combination* may be stationary.
+
+This is the concept of **cointegration**: two I(1) series $Y_t$ and $W_t$ are cointegrated if there exist constants $\alpha, \beta$ such that:
+
+$$
+S_t := Y_t - \beta W_t - \alpha
+$$
+
+is stationary (I(0)). The vector $(1, -\beta)$ is called the **cointegrating vector**, and $S_t$ is the **spread**.
+
+Note the distinction from mere correlation: KO and PEP are certainly correlated (they move in the same direction most days), but correlation says nothing about the long-run behavior of their spread. Cointegration is a strictly stronger statement — it asserts the existence of a stationary linear combination.
+
+## 2.2 Estimation: the Engle-Granger Procedure
+
+There is an apparent circularity: $S_t$ depends on $\beta$ and $\alpha$, which seem to require knowing $S_t$ first. The resolution is that estimation splits into two fully independent steps.
+
+**Step 1 — Estimate the cointegrating relationship via OLS.** Regress $\ln(\text{KO}_t)$ on $\ln(\text{PEP}_t)$:
+
+$$
+\ln(\text{KO}_t) = \alpha + \beta\ln(\text{PEP}_t) + \varepsilon_t
+$$
+
+No assumption about OU is made here. OLS finds the linear combination of the two log-price series with minimum residual variance. The residuals $\hat{S}_t = \ln(\text{KO}_t) - \hat\beta\ln(\text{PEP}_t) - \hat\alpha$ are the estimated spread.
+
+**Step 2 — Test stationarity of $\hat{S}_t$.** The standard tool is the **Augmented Dickey-Fuller (ADF) test**, which tests the null hypothesis that the series has a unit root (non-stationary) against the alternative of stationarity. If the null is rejected at a conventional significance level, the pair is cointegrated.
+
+**Step 3 — Fit OU to $\hat{S}_t$ via MLE.** This recovers $\theta$, $\mu$, $\sigma$, and the implied half-life $t_{1/2}$.
+
+Note that $\beta$ and $\alpha$ come entirely from Step 1 — the OU fit in Step 3 plays no role in defining the spread.
+
+# 3. Example: Simulated Data
+
+Let's first verify the MLE machinery on data with known parameters.
+
+```{python}
+import numpy as np
+import pandas as pd
+import plotly.express as px
+from scipy.optimize import minimize
+```
+
+```{python}
+# true parameters
+theta_true = 0.15
+mu_true    = 10.0
+sigma_true = 0.5
+T          = 1000
+
+def simulate_ou(theta, mu, sigma, x0, T, seed=None):
+    ran = np.random.RandomState(seed=seed)
+    x = np.zeros(T + 1)
+    x[0] = x0
+    for t in range(1, T + 1):
+        x[t] = (1 - theta) * x[t-1] + theta * mu + sigma * ran.randn()
+    return x
+
+x = simulate_ou(theta_true, mu_true, sigma_true, x0=mu_true, T=T, seed=42)
+```
+
+```{python}
+series = pd.Series(x, name='X')
+fig = px.line(series, y='X')
+fig.add_hline(y=mu_true, line_dash='dash', line_color='red',
+              annotation_text='μ = 10', annotation_position='right')
+fig.show()
+```
+
+The process oscillates around $\mu = 10$, as expected. Now we estimate via MLE.
+
+```{python}
+def neg_log_likelihood(params, x):
+    theta, mu, sigma = params
+    if sigma <= 0 or theta <= 0 or theta >= 2:
+        return np.inf
+    x_t   = x[1:]
+    x_tm1 = x[:-1]
+    mu_cond = (1 - theta) * x_tm1 + theta * mu
+    return 0.5 * np.sum(np.log(sigma**2) + (x_t - mu_cond)**2 / sigma**2)
+
+result = minimize(neg_log_likelihood, x0=[0.1, 9.0, 0.3], args=(x,))
+theta_est, mu_est, sigma_est = result.x
+
+print(f"{'Parameter':<10} {'True':>10} {'Estimated':>12}")
+print("-" * 34)
+print(f"{'theta':<10} {theta_true:>10.4f} {theta_est:>12.4f}")
+print(f"{'mu':<10} {mu_true:>10.4f} {mu_est:>12.4f}")
+print(f"{'sigma':<10} {sigma_true:>10.4f} {sigma_est:>12.4f}")
+```
+
+The estimates are close to the true values.
+
+# 4. Application: Pairs Trading on KO and PEP
+
+```{python}
+df = pd.read_csv('data/ou-ar1.csv', parse_dates=['date']).set_index('date')
+```
+
+```{python}
+fig = px.line(df, y=['KO', 'PEP'], title='KO and PEP prices')
+fig.show()
+```
+
+Both series trend upward and are individually non-stationary. We now apply the Engle-Granger procedure.
+
+**Step 1: OLS regression.**
+
+```{python}
+from numpy.linalg import lstsq
+
+log_ko  = np.log(df['KO'].values)
+log_pep = np.log(df['PEP'].values)
+
+A = np.column_stack([np.ones_like(log_pep), log_pep])
+(alpha_hat, beta_hat), _, _, _ = lstsq(A, log_ko, rcond=None)
+
+print(f"alpha = {alpha_hat:.4f}")
+print(f"beta  = {beta_hat:.4f}")
+
+spread = log_ko - beta_hat * log_pep - alpha_hat
+spread_series = pd.Series(spread, index=df.index, name='spread')
+```
+
+**Step 2: ADF test for stationarity.**
+
+```{python}
+from statsmodels.tsa.stattools import adfuller
+
+adf_stat, p_value, _, _, critical_values, _ = adfuller(spread_series.dropna())
+print(f"ADF statistic:   {adf_stat:.4f}")
+print(f"p-value:         {p_value:.4f}")
+print(f"Critical values: { {k: f'{v:.4f}' for k, v in critical_values.items()} }")
+```
+
+A p-value well below 0.05 means we reject the unit root hypothesis: the spread is stationary, confirming cointegration.
+
+**Step 3: Fit OU via MLE.**
+
+```{python}
+fig = px.line(spread_series, y='spread', title='KO/PEP log-price spread')
+fig.add_hline(y=spread_series.mean(), line_dash='dash', line_color='red',
+              annotation_text='mean', annotation_position='right')
+fig.show()
+```
+
+```{python}
+result = minimize(neg_log_likelihood, x0=[0.05, 0.0, 0.01], args=(spread,))
+theta_est, mu_est, sigma_est = result.x
+half_life = np.log(2) / theta_est
+
+print(f"theta (mean reversion speed) = {theta_est:.4f}")
+print(f"mu    (long-run mean)         = {mu_est:.4f}")
+print(f"sigma (volatility)            = {sigma_est:.4f}")
+print(f"Half-life of mean reversion   = {half_life:.1f} days")
+```
+
+**Simulate future paths.**
+
+```{python}
+def simulate_paths(theta, mu, sigma, x0, T=100, N=20, seed=None):
+    ran = np.random.RandomState(seed=seed)
+    paths = np.zeros((N, T + 1))
+    paths[:, 0] = x0
+    for t in range(1, T + 1):
+        x = paths[:, t - 1]
+        paths[:, t] = (1 - theta) * x + theta * mu + sigma * ran.randn(N)
+    return pd.DataFrame(paths[:, 1:]).T
+
+periods = 60
+paths = simulate_paths(theta_est, mu_est, sigma_est, x0=spread[-1], T=periods, N=20, seed=0)
+start = df.index[-1] + pd.Timedelta(days=1)
+paths.index = pd.date_range(start=start, periods=periods, freq='D')
+
+historical = pd.concat([spread_series] * paths.shape[1], axis=1)
+historical.columns = paths.columns
+full = pd.concat([historical, paths])
+full.index.name = 'date'
+
+fig = px.line(full, title='KO/PEP spread: historical + simulated paths')
+fig.add_hline(y=mu_est, line_dash='dash', line_color='red',
+              annotation_text='μ', annotation_position='right')
+fig.show()
+```
+
+All simulated paths oscillate around the long-run mean, consistent with mean reversion — unlike the GBM paths from [this post](https://likelihood-log.com/posts/likelihood.html), which could drift without bound.
+
+The half-life gives us a concrete trading parameter: a spread that reverts in days has a very different risk profile from one that takes months. Combined with $\sigma$, it allows a trader to size positions and set entry/exit thresholds in a principled, model-driven way.
+
+To conclude: the OU process earns its place in the modelling toolkit not by being complex, but by being the *canonical* mean-reverting process consistent with Gaussian noise, Markovian dynamics, and a stationary distribution — all economically motivated properties. In discrete time it reduces to an AR(1), the simplest instance of a broader family of autoregressive models. In the next post, we generalize: from AR(1) to AR($p$), and from there to the full **ARIMA** family.

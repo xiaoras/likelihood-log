@@ -18,13 +18,24 @@ Purpose: learn/review cool topics + build personal brand as an expert in data sc
 ├── _quarto.yml          # site config
 ├── index.qmd            # home/listing page
 ├── about.qmd            # about page
-├── posts/               # source posts (.ipynb)
+├── posts/               # source posts (.qmd / .ipynb)
 │   ├── _metadata.yml
 │   ├── data/            # datasets for posts
-│   └── likelihood-1.ipynb
+│   ├── likelihood.qmd
+│   ├── ou-ar1.qmd
+│   ├── nk-model.ipynb   # also has .qmd
+│   └── schwartz-smith.qmd
+├── scripts/             # data-generation scripts (named to match their post)
+│   ├── likelihood.py
+│   ├── ou-ar1.py
+│   └── nk-model.py
 ├── _posts_drafts/       # unpublished drafts
 ├── _freeze/             # Quarto freeze cache
 ├── docs/                # rendered site (GitHub Pages serves this)
+├── _site/               # Quarto intermediate output (gitignored)
+├── .venv/               # Python virtual environment
+├── plausible.html       # analytics script (included in header)
+├── CNAME                # custom domain config
 ├── profile.png
 ├── styles.css
 └── requirements.txt
@@ -34,120 +45,66 @@ Purpose: learn/review cool topics + build personal brand as an expert in data sc
 
 Andrea's style (distilled from Post 1):
 
-1. **Structure**: Theory section first (brief, clean justification) → Example (build the thing with code) → Application (real-world, impactful). No fluff.
+1. **Structure**: Theory section first (brief, clean justification) → Example (build the thing with code) → Application (real-world, impactful). No fluff. This is not a structure that must be followed at all costs, bue merely a guidance to provide a template when it makes sense.
 2. **Math**: Rigorous notation (LaTeX), state results clearly, but NO proofs. Focus on "what it means" and "how to use it."
 3. **Code**: Python, clean and minimal. Use scipy.optimize, statsmodels, etc. Code should be self-contained within the post.
 4. **Tone**: Direct, confident, slightly academic but accessible. First person sparingly. No hedging or filler.
 5. **Plots**: Plotly for interactive plots. Keep them simple and purposeful.
-6. **Length**: ~1500 words of prose + code + math. Posts should be digestible in one sitting.
-7. **Connecting thread**: Each post ties back to likelihood/MLE where possible — it's the blog's identity.
-8. **Examples**: 1-2 impactful examples per post, relevant to finance/business. NVDA stock data is the running example in Thread 1.
+6. **Length**: Depends on the topic, but a good guidance is ~1500 words of prose + code + math. The most important thing is that posts should be digestible in one sitting.
+7. **Examples**: 1-2 impactful examples per post, relevant to finance/business. Strive to use real-world data.
 
-## Published Posts
+## Post Status Tracker
 
-| # | Title | Date | File | Categories | Summary |
-|---|-------|------|------|------------|---------|
-| 1 | Likelihood and the Probabilistic Origin of Loss Functions | 2025-07-01 | `posts/likelihood-1.ipynb` | math | MLE derivation of MSE and cross-entropy loss; binary classification MLE example; GBM model for stock prices with MLE parameter estimation and simulation |
+Statuses: `published` | `ready` (draft=true, reviewed & approved, waiting to be published) | `wip` (draft=true, still being written/reviewed)
+
+| # | Title | Status | File | Date |
+|---|-------|--------|------|------|
+| 1 | Likelihood and the Probabilistic Origin of Loss Functions | ready | `posts/likelihood.qmd` | - |
+| 2 | Mean Reversion and the AR(1) Process | wip | `posts/ou-ar1.qmd` | - |
+| 3 | The 3-Equation New Keynesian Model | wip | `posts/nk-model.qmd` | - |
+| 4 | The Schwartz-Smith Two-Factor Model for Commodity Prices | wip | `posts/schwartz-smith.qmd` | - |
+
+> **Convention**: When creating a new post, always set `draft: true`. Update this table as posts move through the pipeline.
+> To publish a ready post: flip `draft: true` → `draft: false` in the notebook YAML, set the desired publication date, `quarto render`, commit, push. Then update this table.
 
 ## Editorial Calendar — Topic Backlog
 
-### Thread 1: From GBM to Time Series Models (quant core)
-Each post generalizes the previous model, with MLE estimation and the same NVDA dataset.
+Each post lists only its direct dependencies (by filename). Transitive dependencies are implicit.
 
-| # | Topic | Key ideas | Builds on |
-|---|-------|-----------|-----------|
-| 2 | **Ornstein-Uhlenbeck & Mean Reversion** | OU process SDE, exact solution, connection to AR(1), MLE for OU params. Example: mean-reverting spread or commodity | Post 1 (GBM) |
-| 3 | **AR(p) → ARIMA** | Generalizing memory beyond AR(1), differencing, integration, model selection (AIC/BIC — ties to likelihood!). Example: macro series | Post 2 |
-| 4 | **GARCH — Modelling Volatility** | Heteroscedasticity, ARCH → GARCH, MLE for GARCH params, combining with ARIMA. Example: VIX or NVDA vol clustering | Post 3 |
+| File | Title | Key ideas | Depends on |
+|------|-------|-----------|------------|
+| `likelihood` | Likelihood and the Probabilistic Origin of Loss Functions | Likelihood, MLE, GBM, loss functions from probability. Example: NVDA stock | — |
+| `ou-ar1` | Mean Reversion and the AR(1) Process | OU process SDE, exact solution, connection to AR(1), MLE for OU params | `likelihood` |
+| `nk-model` | The 3-Equation New Keynesian Model | IS curve, Phillips curve, Taylor rule, linearization, impulse responses | — |
+| `schwartz-smith` | The Schwartz-Smith Two-Factor Model | Physical vs risk-neutral measure, incomplete markets, Kalman filter + MLE, forward curve fitting. Example: copper futures | `ou-ar1` |
+| `arima` | AR(p) and ARIMA | Generalizing memory beyond AR(1), differencing, integration, model selection (AIC/BIC — ties to likelihood!) | `ou-ar1` |
+| `garch` | GARCH — Modelling Volatility | Heteroscedasticity, ARCH → GARCH, MLE for GARCH params, combining with ARIMA. Example: VIX or NVDA vol clustering | `arima` |
+| `markov-chains` | Markov Chains | Transition matrices, stationary distribution, ergodicity. Example: credit rating migrations or market regimes | — |
+| `hmm` | Hidden Markov Models | Hidden regimes, forward-backward, Baum-Welch (EM = MLE!), Viterbi. Example: bull/bear regime detection on NVDA | `markov-chains` |
+| `fat-tails` | Fat Tails in Financial Returns | QQ plots, excess kurtosis, Jarque-Bera test, Student-t MLE. Example: NVDA + energy spot prices | `likelihood` |
+| `jump-diffusion` | Poisson Processes and Merton Jump-Diffusion | Compound Poisson, Merton's model (GBM + jumps), heavy tails vs discrete jumps | `fat-tails` |
+| `mle-to-bayes` | From MLE to Bayes | Prior × Likelihood = Posterior, conjugate priors, MAP vs MLE, credible intervals | `likelihood` |
+| `mcmc` | MCMC and Practical Bayesian Computation | Metropolis-Hastings, PyMC/Stan, diagnostics. Example: Bayesian linear regression | `mle-to-bayes` |
+| `commodity-mean-reversion` | Mean Reversion in Commodity Prices | OU applied to gas/power spot prices, seasonal decomposition, storage-driven dynamics | `ou-ar1` |
+| `energy-regimes` | Regime Switching in Energy Markets | HMM applied to energy prices: high/low volatility regimes, renewable intermittency | `hmm` |
+| `mean-variance` | Mean-Variance Optimization and Beyond | Markowitz, efficient frontier, Black-Litterman, estimation error pitfalls | — |
+| `shape-hedging` | Hedging with Shape Contracts | Base/peak/shape products, hedging a BESS, optimal hedge ratios via regression | `mean-variance`, `commodity-mean-reversion` |
+| `is-lm-solow` | IS-LM and the Solow Model | Equilibrium macro models, steady states, comparative statics | — |
+| `dsge` | DSGE Models | Linearization, Euler equations, calibration vs estimation | `is-lm-solow` |
+| `var-cvar` | VaR, CVaR, and Coherent Risk Measures | Parametric VaR, historical simulation, Monte Carlo VaR, Expected Shortfall | `likelihood`, `garch`, `fat-tails` |
 
-### Thread 2: Hidden Structure & Regimes
-Markov models and latent states — directly relevant to regime detection in markets.
-
-| # | Topic | Key ideas | Builds on |
-|---|-------|-----------|-----------|
-| 5 | **Markov Chains** | Transition matrices, stationary distribution, ergodicity. Example: credit rating migrations or market regimes | Standalone (light prereq: linear algebra) |
-| 6 | **Hidden Markov Models** | Hidden regimes, forward-backward, Baum-Welch (EM = MLE!), Viterbi. Example: bull/bear regime detection on NVDA | Post 5 |
-
-### Thread 3: Jumps & Fat Tails
-Why Gaussian models fail and how to fix them.
-
-| # | Topic | Key ideas | Builds on |
-|---|-------|-----------|-----------|
-| 7 | **Poisson Processes → Merton Jump-Diffusion** | Poisson process basics, compound Poisson, Merton's model (GBM + jumps), MLE or method of moments. Example: earnings surprise jumps | Post 1 (GBM) |
-
-### Thread 4: Bayesian Inference (planned expansion)
-Natural continuation of the "Likelihood Log" brand — from MLE to full posterior inference.
-
-| # | Topic | Key ideas | Builds on |
-|---|-------|-----------|-----------|
-| 8 | **From MLE to Bayes** | Prior × Likelihood = Posterior, conjugate priors, MAP vs MLE, credible intervals. Example: estimating a conversion rate | Post 1 (MLE) |
-| 9 | **MCMC & Practical Bayesian Computation** | Metropolis-Hastings, PyMC/Stan, diagnostics. Example: Bayesian linear regression on a financial dataset | Post 8 |
-
-### Thread 5: Modern ML for Time Series (planned expansion)
-Bridging classical models with modern approaches.
-
-| # | Topic | Key ideas | Builds on |
-|---|-------|-----------|-----------|
-| 10 | **Gradient Boosting for Time Series** | Feature engineering from lags, XGBoost/LightGBM, cross-validation for time series, comparison with ARIMA | Posts 3-4 |
-| 11 | **Sequence Models: RNNs, LSTMs, Transformers** | Why sequential structure matters, attention for time series, practical comparison. When classical > neural and vice versa | Post 10 |
-
-### Thread 6: Energy Markets & Applied Economics (planned expansion)
-Differentiated content leveraging Andrea's industry background.
-
-| # | Topic | Key ideas | Builds on |
-|---|-------|-----------|-----------|
-| 12 | **Mean Reversion in Commodity Prices** | OU applied to gas/power spot prices, seasonal decomposition, storage-driven dynamics | Post 2 (OU) |
-| 13 | **Regime Switching in Energy Markets** | HMM applied to energy prices: high/low volatility regimes, renewable intermittency effects | Post 6 (HMM) |
-
-### Thread 7: Portfolio Optimization & Hedging (future)
-Theory and practice of optimal allocation, with real energy market examples.
-
-| # | Topic | Key ideas | Builds on |
-|---|-------|-----------|-----------|
-| 14 | **Mean-Variance Optimization & Beyond** | Markowitz, efficient frontier, Black-Litterman, practical pitfalls (estimation error). Example: multi-asset portfolio | Standalone |
-| 15 | **Hedging with Shape Contracts** | Energy-specific: base/peak/shape products, hedging a BESS (battery storage), optimal hedge ratios via regression | Post 14, Thread 6 |
-
-### Thread 8: Reinforcement Learning (future)
-Learning from scratch — from bandits to policy optimization.
-
-| # | Topic | Key ideas | Builds on |
-|---|-------|-----------|-----------|
-| 16 | **Bandits & MDPs** | Explore/exploit, Bellman equation, value iteration. Example: dynamic pricing or ad placement | Standalone |
-| 17 | **Q-Learning → Deep RL** | Tabular Q-learning, function approximation, DQN. Example: simple trading agent or inventory management | Post 16 |
-
-### Thread 9: Mathematical Macroeconomics (future)
-Formal models behind macro policy — learning the math from a quant perspective.
-
-| # | Topic | Key ideas | Builds on |
-|---|-------|-----------|-----------|
-| 18 | **IS-LM and the Solow Model** | Equilibrium macro models, steady states, comparative statics. Example: simulate policy shocks | Standalone |
-| 19 | **DSGE Models** | Dynamic stochastic general equilibrium, linearization, Euler equations, calibration vs estimation. Example: replicate a simple DSGE from a paper | Post 18 |
-
-### Suggested Publication Order (interleaved for variety)
-1. ✅ Post 1: Likelihood + GBM (published)
-2. Post 2: OU & Mean Reversion (Thread 1)
-3. Post 5: Markov Chains (Thread 2)
-4. Post 8: From MLE to Bayes (Thread 4)
-5. Post 3: AR(p) → ARIMA (Thread 1)
-6. Post 7: Poisson → Jump-Diffusion (Thread 3)
-7. Post 6: HMMs (Thread 2)
-8. Post 4: GARCH (Thread 1)
-9. Post 9: MCMC (Thread 4)
-10. Post 10: Gradient Boosting for TS (Thread 5)
-11. Post 12: Mean Reversion in Commodities (Thread 6)
-12. Post 11: Sequence Models (Thread 5)
-13. Post 13: Regime Switching in Energy (Thread 6)
 
 ## Workflow
 
 ### Writing a new post
 1. Create notebook in `posts/` (e.g., `posts/ou-process.ipynb`)
-2. Add YAML front matter: title, date, categories, draft status
+2. Add YAML front matter: title, date, `draft: true`
 3. Write following the style guide above
 4. Data files go in `posts/data/`
 5. Render locally: `quarto render`
 6. Review rendered output in `docs/`
-7. When ready: set `draft: false`, commit, push → GitHub Pages deploys automatically
+7. When approved, update Post Status Tracker to `ready`
+8. When it's time to publish: set `draft: false`, set the publication date, `quarto render`, commit, push, update tracker to `published`
 
 ### Draft management
 - Use `draft: true` in post YAML to keep posts out of the listing
@@ -202,7 +159,7 @@ quarto render
 quarto preview
 
 # Render single post
-quarto render posts/likelihood-1.ipynb
+quarto render posts/likelihood.qmd
 
 # Deploy (just push to main — GitHub Pages serves docs/)
 git add -A && git commit -m "..." && git push
@@ -213,3 +170,4 @@ git add -A && git commit -m "..." && git push
 - `_site/` is generated but `docs/` is the actual output dir; `_site/` can be gitignored
 - CNAME file must stay in `docs/` for the custom domain to work
 - Keep `_freeze/` committed for reproducibility without re-executing notebooks
+- **Always add new package dependencies to `requirements.txt`** — whether for post code or data-ingestion scripts

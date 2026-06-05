@@ -4,9 +4,9 @@ listing:
   contents: posts
   type: table
   sort: "date"
-  fields: [date, title, categories]
-  filter-ui: [date, title, categories]
-  sort-ui: [date, title, categories]
+  fields: [date, title]
+  filter-ui: [date, title]
+  sort-ui: [date, title]
 page-layout: full
 title-block-banner: true
 ---

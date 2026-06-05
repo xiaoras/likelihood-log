@@ -1,0 +1,188 @@
+---
+title: "The Schwartz-Smith Two-Factor Model for Commodity Prices"
+author: "Andrea Dapor"
+date: ""
+draft: true
+---
+
+# Physical Measure vs Risk-Neutral Measure
+
+## Toy Example: Complete Market with Two States
+
+Consider a simplified world with a single asset $S$, whose price at $t=0$ is $S_0 = 100$. We assume that only two states are possible at time $t=1$:
+
+- $(\uparrow)$ The price goes up to $S_1 = S_1^\uparrow = 120$ with probability $p^\uparrow = p = 0.7$
+- $(\downarrow)$ The price goes down to $S_1 = S_1^\downarrow = 80$ with probability $p^\downarrow = 1 - p = 0.3$
+
+Now, consider a call option on $S$ with expiration at $t=1$ and strike price $K=100$. The payoff (which coincides with the value of the derivative at expiration) is
+
+$$V_1 = \max(S_1 - K, 0)$$
+
+So we have two possible values for $V_1$:
+
+$$V_1^\uparrow = 20, \qquad V_1^\downarrow = 0$$
+
+We ask: what is the fair price of this derivative at $t=0$? The first idea would be to compute the expected value of $V_1$ conditional on information available at $t=0$:
+
+$$\mathbb{E}^P[V_1 \mid \mathcal{F}_0] = p^\uparrow V_1^\uparrow + p^\downarrow V_1^\downarrow = 14$$
+
+Another way to find its price is to realize that we can **replicate** the derivative's payoff by building a portfolio $\Pi$ with $\Delta$ units of the asset and an amount $B$ in a bond (a risk-free asset that returns $B(1+r)$ at time $t=1$, with $r$ the **risk-free rate**):
+
+$$\Pi_t = \Delta \, S_t + B$$
+
+Assuming $r = 0$ for simplicity, we have two possible values for $\Pi_1$:
+
+$$\Pi_1^\uparrow = 120\,\Delta + B, \qquad \Pi_1^\downarrow = 80\,\Delta + B$$
+
+To replicate the derivative's payoff, impose $\Pi_1^\uparrow = V_1^\uparrow = 20$ and $\Pi_1^\downarrow = V_1^\downarrow = 0$. This gives a linear system with 2 equations and 2 unknowns, so a unique solution exists:
+
+$$\Delta = \frac{1}{2}, \qquad B = -40$$
+
+In other words: if at $t=0$ we buy $1/2$ unit of $S$ and short $40$ in bonds (i.e. borrow $40$ at rate $r=0$), then at $t=1$ we close all positions, we make exactly as much as the call option — no matter whether we are in state $(\uparrow)$ or $(\downarrow)$. We are fully hedged. By the **fundamental theorem of asset pricing**, the price of the derivative must coincide with the cost of building the replicating portfolio:
+
+$$V_0 = \Pi_0 = \Delta \, S_0 + B = 10$$
+
+Clearly, our initial idea of setting $V_0$ equal to the expected payoff under $P$ was wrong. But we can still write $V_0$ as an expected value — just with respect to a *different* probability measure. Instead of the **physical probability measure**
+
+$$P(\omega) = \begin{cases} p^\uparrow = 0.7 & \text{if } \omega = \uparrow \\ p^\downarrow = 0.3 & \text{if } \omega = \downarrow \end{cases}$$
+
+which represents the probability that each state is actually realized, we use the **risk-neutral probability measure**
+
+$$Q(\omega) = \begin{cases} q^\uparrow & \text{if } \omega = \uparrow \\ q^\downarrow & \text{if } \omega = \downarrow \end{cases}$$
+
+where $q^\uparrow = q$ and $q^\downarrow = 1 - q$ are such that
+
+$$V_0 = \mathbb{E}^Q[V_1 \mid \mathcal{F}_0]$$
+
+Explicitly: $10 = q \cdot 20 + (1-q) \cdot 0 = 20q$, giving $q = 0.5$. The risk-neutral probabilities are $q^\uparrow = q^\downarrow = 0.5$. Note that, under $Q$, the underlying asset has zero expected return:
+
+$$\mathbb{E}^Q[S_1] = q^\uparrow S_1^\uparrow + q^\downarrow S_1^\downarrow = 0.5 \cdot 120 + 0.5 \cdot 80 = 100 = S_0$$
+
+This is not a coincidence — it is the **defining property** of the risk-neutral measure: under $Q$, all assets earn the risk-free rate (here $r=0$). Mathematically, the discounted prices of all assets are martingales:
+
+$$\mathbb{E}^Q[S_{t'} \mid \mathcal{F}_t] = S_t \qquad \forall\, t' > t$$
+
+Note that the risk-neutral measure does not depend on the derivative being priced, but it does depend on the set of traded instruments available to hedge (the underlying assets and the bond) as well as the sources of randomness. Depending on the setup — and in particular on the availability of tradable instruments for each source of randomness — it might be impossible to identify a unique risk-neutral measure. In this case, we say the market is **incomplete**, and the market prices of risk cannot be derived from first principles but must be estimated from data.
+
+---
+
+## Realistic Example: Complete Market
+
+Real markets do not have 2 states, but a continuous set of possibilities on a continuous time index. The same logic applies, but the probability is now a measure on paths rather than on finitely many states. Suppose we have a single asset $S$ (e.g. a stock) whose dynamics under the physical measure $P$ is
+
+$$dS_t = \mu \, S_t \, dt + \sigma \, S_t \, dW^P_t$$
+
+where $W^P_t$ is a Brownian motion and $\mu$ is the real-world expected return (for a stock, perhaps $\mu \approx 8\%$). As we saw above, for pricing derivatives on $S$, the physical measure $P$ is irrelevant. The price $V_t$ of a derivative with payoff $V_T$ at maturity $T$ is given by
+
+$$V_t = e^{-r(T-t)} \, \mathbb{E}^Q[V_T \mid \mathcal{F}_t]$$
+
+where under $Q$ the dynamics of $S$ is
+
+$$dS_t = r \, S_t \, dt + \sigma \, S_t \, dW^Q_t$$
+
+Note that the drift has been replaced with the risk-free rate $r$. We can think of this as a transformation of the Brownian motion:
+
+$$dW^Q_t = dW^P_t + \gamma \, dt$$
+
+where the **market price of risk**
+
+$$\gamma := \frac{\mu - r}{\sigma}$$
+
+is determined by first principles (it is the Sharpe ratio of the asset). Because the risk-neutral measure is unique, this market is **complete**.
+
+---
+
+## Realistic Example: Incomplete Market (Schwartz-Smith 2-Factor Model)
+
+Consider again a universe with a single asset $S$, but now let its log-price be decomposed as
+
+$$\ln S_t = \chi_t + \xi_t$$
+
+where the dynamics of the two latent processes under $P$ is
+
+$$d\chi_t = -\kappa \, \chi_t \, dt + \sigma_\chi \, dW^P_{\chi, t}$$
+
+$$d\xi_t = \mu \, dt + \sigma_\xi \, dW^P_{\xi, t}$$
+
+with $\text{Cov}(dW^P_{\chi, t}, \, dW^P_{\xi, t}) = \rho \, dt$. This is the **Schwartz-Smith two-factor model**, widely used for commodities. The physical interpretation:
+
+- $\xi_t$ (Brownian motion with drift $\mu$) is the **long-term equilibrium price level**
+- $\chi_t$ (OU process with mean-reversion speed $\kappa$ and long-run mean $0$) captures **short-term deviations** from equilibrium (e.g. supply disruptions, seasonal effects)
+
+### Futures pricing
+
+The typical traded instruments on a commodity are futures contracts with various maturities $T$. We denote the futures price at time $t$ for delivery at $T$ by $F(t, T)$. At maturity, the futures price converges to the spot price:
+
+$$F(T, T) = S_T$$
+
+The futures price at $t < T$ is the risk-neutral expectation of the spot price at maturity:
+
+$$F(t, T) = \mathbb{E}^Q[S_T \mid \mathcal{F}_t] = \mathbb{E}^Q\!\left[e^{\chi_T + \xi_T} \mid \mathcal{F}_t\right]$$
+
+At any given $t$, the map $T \mapsto F(t, T)$ gives the **forward curve**.
+
+### Risk-neutral dynamics
+
+Since $\chi_t$ and $\xi_t$ are not separately tradable, there is no way to determine a unique risk-neutral measure: the market is incomplete. We introduce two market prices of risk, $\lambda_\chi$ and $\lambda_\xi$, which correct the drifts. Under $Q$:
+
+$$d\chi_t = (-\kappa \, \chi_t - \lambda_\chi) \, dt + \sigma_\chi \, dW^Q_{\chi, t}$$
+
+$$d\xi_t = (\mu - \lambda_\xi) \, dt + \sigma_\xi \, dW^Q_{\xi, t}$$
+
+Since all parameters must be estimated empirically, we cannot distinguish $\mu$ from $\lambda_\xi$ separately. We therefore define $\mu^* := \mu - \lambda_\xi$ and write
+
+$$d\chi_t = (-\kappa \, \chi_t - \lambda_\chi) \, dt + \sigma_\chi \, dW^Q_{\chi, t}$$
+
+$$d\xi_t = \mu^* \, dt + \sigma_\xi \, dW^Q_{\xi, t}$$
+
+### Solving the SDEs conditional on $\mathcal{F}_t$
+
+Set $\tau := T - t$. For $\chi$, we use the general solution of the OU process:
+
+$$\chi_T = \chi_t \, e^{-\kappa \tau} - \frac{\lambda_\chi}{\kappa}\left(1 - e^{-\kappa \tau}\right) + \sigma_\chi \int_t^T e^{-\kappa(T-s)} \, dW^Q_{\chi, s} \tag{A}$$
+
+For $\xi$, it is a Brownian motion with drift $\mu^*$:
+
+$$\xi_T = \xi_t + \mu^* \tau + \sigma_\xi \left(W^Q_{\xi, T} - W^Q_{\xi, t}\right) \tag{B}$$
+
+Both $\chi_T \mid \mathcal{F}_t$ and $\xi_T \mid \mathcal{F}_t$ are Gaussian, and jointly Gaussian. Hence we can use the moment-generating function of the Gaussian distribution:
+
+$$F(t,T) = \mathbb{E}^Q\!\left[e^{\chi_T + \xi_T} \mid \mathcal{F}_t\right] = \exp\!\left(\mathbb{E}^Q[\chi_T + \xi_T \mid \mathcal{F}_t] + \tfrac{1}{2}\,\text{Var}^Q[\chi_T + \xi_T \mid \mathcal{F}_t]\right)$$
+
+Expanding the variance:
+
+$$= \exp\!\Big(\mathbb{E}^Q[\chi_T \mid \mathcal{F}_t] + \mathbb{E}^Q[\xi_T \mid \mathcal{F}_t] + \tfrac{1}{2}\big(\text{Var}^Q[\chi_T \mid \mathcal{F}_t] + \text{Var}^Q[\xi_T \mid \mathcal{F}_t] + 2\,\text{Cov}^Q[\chi_T, \xi_T \mid \mathcal{F}_t]\big)\Big)$$
+
+From solutions (A) and (B):
+
+$$\mathbb{E}^Q[\chi_T \mid \mathcal{F}_t] = \chi_t \, e^{-\kappa \tau} - \frac{\lambda_\chi}{\kappa}\left(1 - e^{-\kappa \tau}\right)$$
+
+$$\text{Var}^Q[\chi_T \mid \mathcal{F}_t] = \frac{\sigma_\chi^2}{2\kappa}\left(1 - e^{-2\kappa \tau}\right)$$
+
+$$\mathbb{E}^Q[\xi_T \mid \mathcal{F}_t] = \xi_t + \mu^* \tau$$
+
+$$\text{Var}^Q[\xi_T \mid \mathcal{F}_t] = \sigma_\xi^2 \, \tau$$
+
+$$\text{Cov}^Q[\chi_T, \xi_T \mid \mathcal{F}_t] = \frac{\rho \, \sigma_\chi \, \sigma_\xi}{\kappa}\left(1 - e^{-\kappa \tau}\right)$$
+
+### Closed-form forward curve
+
+Collecting terms, the log-futures price is
+
+$$\ln F(t, T) = B_\chi(\tau)\,\chi_t + B_\xi(\tau)\,\xi_t + A(\tau)$$
+
+where
+
+$$B_\chi(\tau) = e^{-\kappa \tau}, \qquad B_\xi(\tau) = 1$$
+
+$$A(\tau) = \underbrace{\mu^* \tau\vphantom{\frac{1}{1}}}_{\text{(i)}} \underbrace{- \frac{\lambda_\chi}{\kappa}\left(1 - e^{-\kappa \tau}\right)}_{\text{(ii)}} + \underbrace{\frac{1}{2}\left[\frac{\sigma_\chi^2}{2\kappa}\left(1 - e^{-2\kappa \tau}\right) + \sigma_\xi^2 \, \tau + \frac{2\rho \, \sigma_\chi \, \sigma_\xi}{\kappa}\left(1 - e^{-\kappa \tau}\right)\right]}_{\text{(iii)}}$$
+
+### Interpretation
+
+**Factor loadings.** The coefficients $B_\chi(\tau) = e^{-\kappa\tau}$ and $B_\xi(\tau) = 1$ show that far-maturity futures ($\tau \to \infty$) are driven entirely by the long-term equilibrium $\xi_t$, while near-maturity futures reflect both $\chi_t$ and $\xi_t$ in roughly equal measure. This is intuitive: a transient supply disruption ($\chi$) affects spot and near-term prices but decays exponentially and is invisible at the long end of the curve.
+
+**Term (i): risk-adjusted long-term drift.** The term $\mu^*\tau$ is the cumulative drift of the equilibrium level under $Q$, growing linearly with maturity. This is the dominant term for the slope of the forward curve at long maturities: if $\mu^* > 0$, the long end of the curve is in **contango** (futures price above spot); if $\mu^* < 0$, it is in **backwardation**. Economically, $\mu^* = \mu - \lambda_\xi$ bundles together the physical drift of the equilibrium and the market's risk premium for bearing long-term price exposure — we cannot disentangle the two from futures data alone.
+
+**Term (ii): short-term risk premium.** Under $Q$, the OU process $\chi_t$ mean-reverts not to $0$ (as under $P$) but to $-\lambda_\chi / \kappa$. This term captures the resulting shift: the risk-neutral expectation of $\chi_T$ differs from the physical one by the accumulated bias $-(\lambda_\chi / \kappa)(1 - e^{-\kappa\tau})$. For short maturities, the effect is approximately linear ($\approx -\lambda_\chi \tau$); for long maturities, it saturates at $-\lambda_\chi / \kappa$. If $\lambda_\chi > 0$, the market demands a premium for bearing short-term price risk, systematically pushing futures prices below what the physical drift of $\chi$ alone would predict. This term shapes the **curvature** of the forward curve at short-to-medium maturities.
+
+**Term (iii): convexity adjustment.** By Jensen's inequality, for any random variable $X$, the convexity of $\exp$ implies $\mathbb{E}[e^X] \geq e^{\mathbb{E}[X]}$, with equality only when $\text{Var}[X] = 0$. Since $\ln S_T \mid \mathcal{F}_t$ is Gaussian, the gap is exactly $\tfrac{1}{2}\text{Var}[\ln S_T \mid \mathcal{F}_t]$. Higher volatility or longer maturity increases this correction, pushing futures prices *above* what the conditional mean of $\ln S_T$ alone would imply. This is a purely mathematical effect with no economic content — it arises from pricing in levels ($F = \mathbb{E}[S_T]$) while the natural state space is in logs.

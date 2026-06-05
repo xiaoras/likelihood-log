@@ -2,7 +2,10 @@
   {
     "listing": "/index.html",
     "items": [
-      "/posts/likelihood-1.html"
+      "/posts/likelihood.html",
+      "/posts/nk-model.html",
+      "/posts/ou-ar1.html",
+      "/posts/schwartz-smith.html"
     ]
   }
 ]
