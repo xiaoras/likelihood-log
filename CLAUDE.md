@@ -150,19 +150,30 @@ website:
 ```
 Or use [GoatCounter](https://goatcounter.com) (free for non-commercial, similar simplicity to Plausible).
 
+## Quarto Profiles (Draft Visibility)
+
+The site uses Quarto profiles to manage draft visibility:
+- **`development` (default)**: `draft-mode: visible` — drafts render and appear in listings. Used automatically by `quarto preview` and `quarto render` (no flags needed).
+- **`production`**: `draft-mode: gone` — drafts are excluded entirely. **Must** be used when rendering for deployment.
+
+Config files: `_quarto.yml` (base + profile group), `_quarto-production.yml` (production override).
+
 ## Commands
 ```bash
-# Render site locally
-quarto render
-
-# Preview with live reload
+# Preview locally (drafts visible)
 quarto preview
+
+# Render locally (drafts visible)
+quarto render
 
 # Render single post
 quarto render posts/likelihood.qmd
 
-# Deploy (just push to main — GitHub Pages serves docs/)
-git add -A && git commit -m "..." && git push
+# Render for deployment (drafts excluded)
+quarto render --profile production
+
+# Deploy (render for production first, then push)
+quarto render --profile production && git add -A && git commit -m "..." && git push
 ```
 
 ## Important Notes
