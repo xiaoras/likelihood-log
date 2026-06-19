@@ -5,42 +5,50 @@ date: ""
 draft: true
 ---
 
-# Physical Measure vs Risk-Neutral Measure
+# 1. Physical Measure vs Risk-Neutral Measure
 
-## Toy Example: Complete Market with Two States
+## 1.1 Toy Example: Complete Market with Two States
 
-Consider a simplified world with a single asset $S$, whose price at $t=0$ is $S_0 = 100$. We assume that only two states are possible at time $t=1$:
+Consider a simplified world with a single asset $S$, whose price at $t=0$ is $S_0 = 100 \$$. We assume that only two states are possible at time $t=1$:
 
-- $(\uparrow)$ The price goes up to $S_1 = S_1^\uparrow = 120$ with probability $p^\uparrow = p = 0.7$
-- $(\downarrow)$ The price goes down to $S_1 = S_1^\downarrow = 80$ with probability $p^\downarrow = 1 - p = 0.3$
+- $(\uparrow)$ The price goes up to $S_1 = S_1^\uparrow = 120 \$$ with probability $p^\uparrow = p = 0.7$
+- $(\downarrow)$ The price goes down to $S_1 = S_1^\downarrow = 80 \$$ with probability $p^\downarrow = 1 - p = 0.3$
 
-Now, consider a call option on $S$ with expiration at $t=1$ and strike price $K=100$. The payoff (which coincides with the value of the derivative at expiration) is
+Now, consider a call option on $S$ with expiration at $t=1$ and strike price $K=100 \$$. The payoff (which coincides with the value of the derivative at expiration) is
 
 $$V_1 = \max(S_1 - K, 0)$$
 
 So we have two possible values for $V_1$:
 
-$$V_1^\uparrow = 20, \qquad V_1^\downarrow = 0$$
+$$
+V_1^\uparrow = 20 \$, \qquad V_1^\downarrow = 0 \$
+$$
 
 We ask: what is the fair price of this derivative at $t=0$? The first idea would be to compute the expected value of $V_1$ conditional on information available at $t=0$:
 
-$$\mathbb{E}^P[V_1 \mid \mathcal{F}_0] = p^\uparrow V_1^\uparrow + p^\downarrow V_1^\downarrow = 14$$
+$$
+\mathbb{E}^P[V_1 \mid \mathcal{F}_0] = p^\uparrow V_1^\uparrow + p^\downarrow V_1^\downarrow = 14 \$
+$$
 
 Another way to find its price is to realize that we can **replicate** the derivative's payoff by building a portfolio $\Pi$ with $\Delta$ units of the asset and an amount $B$ in a bond (a risk-free asset that returns $B(1+r)$ at time $t=1$, with $r$ the **risk-free rate**):
 
-$$\Pi_t = \Delta \, S_t + B$$
+$$\Pi_t = \Delta \, S_t + B (1 + r)^t$$
 
 Assuming $r = 0$ for simplicity, we have two possible values for $\Pi_1$:
 
 $$\Pi_1^\uparrow = 120\,\Delta + B, \qquad \Pi_1^\downarrow = 80\,\Delta + B$$
 
-To replicate the derivative's payoff, impose $\Pi_1^\uparrow = V_1^\uparrow = 20$ and $\Pi_1^\downarrow = V_1^\downarrow = 0$. This gives a linear system with 2 equations and 2 unknowns, so a unique solution exists:
+To replicate the derivative's payoff, impose $\Pi_1^\uparrow = V_1^\uparrow = 20 \$$ and $\Pi_1^\downarrow = V_1^\downarrow = 0 \$$. This gives a linear system with 2 equations and 2 unknowns, so a unique solution exists:
 
-$$\Delta = \frac{1}{2}, \qquad B = -40$$
+$$
+\Delta = \frac{1}{2}, \qquad B = -40 \$
+$$
 
-In other words: if at $t=0$ we buy $1/2$ unit of $S$ and short $40$ in bonds (i.e. borrow $40$ at rate $r=0$), then at $t=1$ we close all positions, we make exactly as much as the call option — no matter whether we are in state $(\uparrow)$ or $(\downarrow)$. We are fully hedged. By the **fundamental theorem of asset pricing**, the price of the derivative must coincide with the cost of building the replicating portfolio:
+In other words: if at $t=0$ we buy $1/2$ units of $S$ and short $40 \$$ in bonds (i.e. borrow $40 \$$ at rate $r=0$), then at $t=1$ we close all positions, we make exactly as much as the call option — no matter whether we are in state $(\uparrow)$ or $(\downarrow)$. We are fully hedged. By the **fundamental theorem of asset pricing**, the price of the derivative must coincide with the cost of building the replicating portfolio:
 
-$$V_0 = \Pi_0 = \Delta \, S_0 + B = 10$$
+$$
+V_0 = \Pi_0 = \Delta \, S_0 + B = 10 \$
+$$
 
 Clearly, our initial idea of setting $V_0$ equal to the expected payoff under $P$ was wrong. But we can still write $V_0$ as an expected value — just with respect to a *different* probability measure. Instead of the **physical probability measure**
 
@@ -54,19 +62,17 @@ where $q^\uparrow = q$ and $q^\downarrow = 1 - q$ are such that
 
 $$V_0 = \mathbb{E}^Q[V_1 \mid \mathcal{F}_0]$$
 
-Explicitly: $10 = q \cdot 20 + (1-q) \cdot 0 = 20q$, giving $q = 0.5$. The risk-neutral probabilities are $q^\uparrow = q^\downarrow = 0.5$. Note that, under $Q$, the underlying asset has zero expected return:
+Explicitly: $10 = q \cdot 20 + (1-q) \cdot 0 = q \cdot 20$, giving $q = 0.5$. The risk-neutral probabilities are $q^\uparrow = q^\downarrow = 0.5$. Note that, under $Q$, the underlying asset has zero expected return:
 
-$$\mathbb{E}^Q[S_1] = q^\uparrow S_1^\uparrow + q^\downarrow S_1^\downarrow = 0.5 \cdot 120 + 0.5 \cdot 80 = 100 = S_0$$
+$$\mathbb{E}^Q[S_1 \mid \mathcal{F}_0] = q^\uparrow S_1^\uparrow + q^\downarrow S_1^\downarrow = 0.5 \cdot 120 + 0.5 \cdot 80 = 100 = S_0$$
 
-This is not a coincidence — it is the **defining property** of the risk-neutral measure: under $Q$, all assets earn the risk-free rate (here $r=0$). Mathematically, the discounted prices of all assets are martingales:
+This is not a coincidence — it is the **defining property** of the risk-neutral measure: under $Q$, all assets earn the risk-free rate (here $r=0$). Mathematically (and restoring the generic $r$ for completeness) the discounted prices of all assets are martingales:
 
-$$\mathbb{E}^Q[S_{t'} \mid \mathcal{F}_t] = S_t \qquad \forall\, t' > t$$
+$$\mathbb{E}^Q[(1 + r)^{-t'} S_{t'} \mid \mathcal{F}_t] = (1 + r)^{-t} S_t \qquad \forall\, t' > t$$
 
 Note that the risk-neutral measure does not depend on the derivative being priced, but it does depend on the set of traded instruments available to hedge (the underlying assets and the bond) as well as the sources of randomness. Depending on the setup — and in particular on the availability of tradable instruments for each source of randomness — it might be impossible to identify a unique risk-neutral measure. In this case, we say the market is **incomplete**, and the market prices of risk cannot be derived from first principles but must be estimated from data.
 
----
-
-## Realistic Example: Complete Market
+## 1.2 Realistic Example: Complete Market
 
 Real markets do not have 2 states, but a continuous set of possibilities on a continuous time index. The same logic applies, but the probability is now a measure on paths rather than on finitely many states. Suppose we have a single asset $S$ (e.g. a stock) whose dynamics under the physical measure $P$ is
 
@@ -76,7 +82,7 @@ where $W^P_t$ is a Brownian motion and $\mu$ is the real-world expected return (
 
 $$V_t = e^{-r(T-t)} \, \mathbb{E}^Q[V_T \mid \mathcal{F}_t]$$
 
-where under $Q$ the dynamics of $S$ is
+where under $Q$ the underlying earns the risk-free rate $r$, meaning that the dynamics of $S$ under $Q$ is
 
 $$dS_t = r \, S_t \, dt + \sigma \, S_t \, dW^Q_t$$
 
@@ -88,11 +94,9 @@ where the **market price of risk**
 
 $$\gamma := \frac{\mu - r}{\sigma}$$
 
-is determined by first principles (it is the Sharpe ratio of the asset). Because the risk-neutral measure is unique, this market is **complete**.
+is determined by first principles (here, it turns out to be the Sharpe ratio of the asset). Because the risk-neutral measure is unique, this market is **complete**.
 
----
-
-## Realistic Example: Incomplete Market (Schwartz-Smith 2-Factor Model)
+## 1.3 Realistic Example: Incomplete Market
 
 Consider again a universe with a single asset $S$, but now let its log-price be decomposed as
 
@@ -111,15 +115,19 @@ with $\text{Cov}(dW^P_{\chi, t}, \, dW^P_{\xi, t}) = \rho \, dt$. This is the **
 
 ### Futures pricing
 
-The typical traded instruments on a commodity are futures contracts with various maturities $T$. We denote the futures price at time $t$ for delivery at $T$ by $F(t, T)$. At maturity, the futures price converges to the spot price:
+The typical traded instruments on a commodity are futures contracts with various maturities $T$. A future is a deal done at time $t$, where a party agrees it will pay a "strike price" $F(t, T)$ at time $T > t$ to another party in exchange for one unit of the underlying commodity. Hence, the payoff of the contract is
 
-$$F(T, T) = S_T$$
+$$V_T = S_T - F(t, T)$$
 
-The futures price at $t < T$ is the risk-neutral expectation of the spot price at maturity:
+As such, the value of this contract at time $t' \in [t, T]$ is
+
+$$V_{t'} = e^{-r(T-t')} \, \left(\mathbb{E}^Q[S_T \mid \mathcal{F}_{t'}] - F(t, T)\right)$$
+
+where we took $F(t, T)$ out of the expectation value since it is a deterministic quantity at time $t'$. Now, since at inception $t$ there was no exchange of money between the two parties, the price at $t$ must be zero, $V_t = 0$. Imposing this, we can solve for $F(t, T)$, finding
 
 $$F(t, T) = \mathbb{E}^Q[S_T \mid \mathcal{F}_t] = \mathbb{E}^Q\!\left[e^{\chi_T + \xi_T} \mid \mathcal{F}_t\right]$$
 
-At any given $t$, the map $T \mapsto F(t, T)$ gives the **forward curve**.
+We stress that this quantity is not the market price of a contract at time $t$: it is the amount of money that the market at time $t$ thinks the underlying commodity will be worth at time $T$. At any given $t$, the map $T \mapsto F(t, T)$ gives the **forward curve**, and as $t$ changes we get the evolution of the forward curve over time.
 
 ### Risk-neutral dynamics
 
@@ -151,7 +159,7 @@ $$F(t,T) = \mathbb{E}^Q\!\left[e^{\chi_T + \xi_T} \mid \mathcal{F}_t\right] = \e
 
 Expanding the variance:
 
-$$= \exp\!\Big(\mathbb{E}^Q[\chi_T \mid \mathcal{F}_t] + \mathbb{E}^Q[\xi_T \mid \mathcal{F}_t] + \tfrac{1}{2}\big(\text{Var}^Q[\chi_T \mid \mathcal{F}_t] + \text{Var}^Q[\xi_T \mid \mathcal{F}_t] + 2\,\text{Cov}^Q[\chi_T, \xi_T \mid \mathcal{F}_t]\big)\Big)$$
+$$F(t,T) = \exp\!\Big(\mathbb{E}^Q[\chi_T \mid \mathcal{F}_t] + \mathbb{E}^Q[\xi_T \mid \mathcal{F}_t] + \tfrac{1}{2}\big(\text{Var}^Q[\chi_T \mid \mathcal{F}_t] + \text{Var}^Q[\xi_T \mid \mathcal{F}_t] + 2\,\text{Cov}^Q[\chi_T, \xi_T \mid \mathcal{F}_t]\big)\Big)$$
 
 From solutions (A) and (B):
 
@@ -164,8 +172,6 @@ $$\mathbb{E}^Q[\xi_T \mid \mathcal{F}_t] = \xi_t + \mu^* \tau$$
 $$\text{Var}^Q[\xi_T \mid \mathcal{F}_t] = \sigma_\xi^2 \, \tau$$
 
 $$\text{Cov}^Q[\chi_T, \xi_T \mid \mathcal{F}_t] = \frac{\rho \, \sigma_\chi \, \sigma_\xi}{\kappa}\left(1 - e^{-\kappa \tau}\right)$$
-
-### Closed-form forward curve
 
 Collecting terms, the log-futures price is
 

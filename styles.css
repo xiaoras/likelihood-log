@@ -1,1 +1,7 @@
 /* css styles */
+
+/* Justify prose paragraphs across all posts and pages */
+p {
+  text-align: justify;
+  hyphens: auto;
+}
