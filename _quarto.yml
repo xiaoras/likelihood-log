@@ -8,11 +8,6 @@ website:
   title: "The Likelihood Log"
   site-url: "https://likelihood-log.com"
   draft-mode: visible
-
-profile:
-  default: development
-  group:
-    - [development, production]
   navbar:
     left:
       - text: Home
@@ -27,3 +22,8 @@ format:
     math: mathjax
     css: styles.css
     include-in-header: plausible.html
+
+profile:
+  default: development
+  group:
+    - [development, production]
